@@ -1,0 +1,42 @@
+# ============================================================
+# Multimodal RAG — Docker Compose
+# ============================================================
+# Full stack: API server + Qdrant vector database
+#
+# Usage:
+#   docker compose up -d
+#   curl http://localhost:8000/health
+# ============================================================
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.1
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    environment:
+      QDRANT__SERVICE__GRPC_PORT: 6334
+    restart: unless-stopped
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      MMRAG_VECTOR_STORE__BACKEND: qdrant
+      MMRAG_VECTOR_STORE__QDRANT_URL: http://qdrant:6333
+      MMRAG_ANTHROPIC_API_KEY: ${MMRAG_ANTHROPIC_API_KEY:-}
+      MMRAG_OPENAI_API_KEY: ${MMRAG_OPENAI_API_KEY:-}
+      MMRAG_LOG_LEVEL: INFO
+      MMRAG_LOG_FORMAT: json
+    volumes:
+      - app_data:/app/data
+    depends_on:
+      - qdrant
+    restart: unless-stopped
+
+volumes:
+  qdrant_data:
+  app_data:

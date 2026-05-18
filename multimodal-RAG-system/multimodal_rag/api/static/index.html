@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multimodal RAG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <!-- Ambient background -->
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Sidebar -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">Multimodal RAG</span>
+        <span class="brand-tag">v0.1.0</span>
+      </div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">WORKSPACE</div>
+      <button class="nav-item active" data-view="query" onclick="switchView('query')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <span>Query</span>
+      </button>
+      <button class="nav-item" data-view="ingest" onclick="switchView('ingest')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Ingest</span>
+      </button>
+      <button class="nav-item" data-view="explore" onclick="switchView('explore')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span>Explore</span>
+      </button>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">SYSTEM</div>
+      <button class="nav-item" data-view="dashboard" onclick="switchView('dashboard')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+        <span>Dashboard</span>
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="status-indicator" id="statusIndicator">
+        <div class="status-dot"></div>
+        <span id="statusText">Connecting...</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main content -->
+  <main class="main-content">
+
+    <!-- QUERY VIEW -->
+    <section class="view active" id="view-query">
+      <div class="view-header">
+        <div>
+          <h1 class="view-title">Ask your documents</h1>
+          <p class="view-subtitle">Grounded answers with citations across text, images, tables & charts</p>
+        </div>
+      </div>
+
+      <div class="query-container">
+        <div class="query-input-wrapper">
+          <div class="query-input-box">
+            <svg class="query-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <textarea id="queryInput" placeholder="What does figure 3 on page 12 show compared to the Q3 table?" rows="1" autofocus></textarea>
+            <button class="query-submit" id="querySubmit" onclick="submitQuery()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
+          <div class="query-options">
+            <div class="option-group">
+              <label class="option-label">Top K</label>
+              <input type="number" id="queryTopK" value="10" min="1" max="100" class="option-input">
+            </div>
+            <div class="option-group">
+              <label class="option-label">Rerank K</label>
+              <input type="number" id="rerankTopK" value="5" min="1" max="50" class="option-input">
+            </div>
+            <div class="option-group">
+              <label class="option-label">Filter</label>
+              <select id="modalityFilter" class="option-select">
+                <option value="">All modalities</option>
+                <option value="text">Text only</option>
+                <option value="image">Images only</option>
+                <option value="table">Tables only</option>
+                <option value="chart">Charts only</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Results area -->
+        <div class="results-area" id="resultsArea">
+          <div class="empty-state" id="emptyState">
+            <div class="empty-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            </div>
+            <h3>Ready to search</h3>
+            <p>Ask a question about your indexed documents. Answers are grounded with citations to exact source locations.</p>
+          </div>
+
+          <!-- Answer card (hidden initially) -->
+          <div class="answer-card hidden" id="answerCard">
+            <div class="answer-header">
+              <div class="answer-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                <span>Grounded Answer</span>
+              </div>
+              <div class="answer-meta" id="answerMeta"></div>
+            </div>
+            <div class="answer-text" id="answerText"></div>
+            <div class="citations-strip" id="citationsStrip"></div>
+          </div>
+
+          <!-- Retrieved chunks -->
+          <div class="chunks-section hidden" id="chunksSection">
+            <h3 class="section-title">Retrieved Sources</h3>
+            <div class="chunks-grid" id="chunksGrid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INGEST VIEW -->
+    <section class="view" id="view-ingest">
+      <div class="view-header">
+        <div>
+          <h1 class="view-title">Ingest Documents</h1>
+          <p class="view-subtitle">Upload PDFs, images, HTML, and Office documents into the unified index</p>
+        </div>
+      </div>
+
+      <div class="ingest-container">
+        <div class="upload-zone" id="uploadZone">
+          <div class="upload-zone-inner">
+            <div class="upload-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </div>
+            <h3>Drop files here</h3>
+            <p>or click to browse</p>
+            <span class="upload-formats">PDF, DOCX, PPTX, HTML, PNG, JPG, XLSX</span>
+            <input type="file" id="fileInput" multiple accept=".pdf,.docx,.pptx,.html,.htm,.png,.jpg,.jpeg,.xlsx,.md" hidden>
+          </div>
+        </div>
+
+        <div class="ingest-divider">
+          <span>or ingest from path</span>
+        </div>
+
+        <div class="path-ingest">
+          <div class="path-input-row">
+            <input type="text" id="pathInput" placeholder="/path/to/document.pdf" class="path-input">
+            <button class="btn btn-primary" onclick="ingestPath()">Ingest</button>
+          </div>
+        </div>
+
+        <div class="ingest-log" id="ingestLog"></div>
+      </div>
+    </section>
+
+    <!-- EXPLORE VIEW -->
+    <section class="view" id="view-explore">
+      <div class="view-header">
+        <div>
+          <h1 class="view-title">Explore Index</h1>
+          <p class="view-subtitle">Browse and search individual chunks in the vector store</p>
+        </div>
+      </div>
+
+      <div class="explore-container">
+        <div class="search-bar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input type="text" id="exploreInput" placeholder="Search chunks..." onkeydown="if(event.key==='Enter')searchChunks()">
+          <button class="btn btn-sm" onclick="searchChunks()">Search</button>
+        </div>
+        <div class="explore-results" id="exploreResults">
+          <div class="empty-state-sm">
+            <p>Search to browse indexed chunks</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DASHBOARD VIEW -->
+    <section class="view" id="view-dashboard">
+      <div class="view-header">
+        <div>
+          <h1 class="view-title">Dashboard</h1>
+          <p class="view-subtitle">System health and index statistics</p>
+        </div>
+        <button class="btn btn-ghost" onclick="refreshDashboard()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          Refresh
+        </button>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="stat-card">
+          <div class="stat-icon blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value" id="statTotalChunks">--</span>
+            <span class="stat-label">Total Chunks</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon purple">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value" id="statBm25Chunks">--</span>
+            <span class="stat-label">BM25 Indexed</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon green">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value" id="statHealth">--</span>
+            <span class="stat-label">Service Status</span>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon orange">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value" id="statLatency">--</span>
+            <span class="stat-label">Last Query (ms)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="architecture-card">
+        <h3>Pipeline Architecture</h3>
+        <div class="pipeline-flow">
+          <div class="pipeline-stage">
+            <div class="stage-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <span>Ingest</span>
+          </div>
+          <div class="pipeline-arrow">&rarr;</div>
+          <div class="pipeline-stage">
+            <div class="stage-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            </div>
+            <span>Chunk</span>
+          </div>
+          <div class="pipeline-arrow">&rarr;</div>
+          <div class="pipeline-stage">
+            <div class="stage-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            </div>
+            <span>Embed</span>
+          </div>
+          <div class="pipeline-arrow">&rarr;</div>
+          <div class="pipeline-stage">
+            <div class="stage-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            </div>
+            <span>Retrieve</span>
+          </div>
+          <div class="pipeline-arrow">&rarr;</div>
+          <div class="pipeline-stage">
+            <div class="stage-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+            </div>
+            <span>Rerank</span>
+          </div>
+          <div class="pipeline-arrow">&rarr;</div>
+          <div class="pipeline-stage">
+            <div class="stage-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <span>Generate</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Loading overlay -->
+  <div class="loading-overlay hidden" id="loadingOverlay">
+    <div class="loader">
+      <div class="loader-ring"></div>
+      <span>Processing...</span>
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

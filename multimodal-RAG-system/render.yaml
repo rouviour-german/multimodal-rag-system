@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: multimodal-rag
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: MMRAG_VECTOR_STORE__BACKEND
+        value: memory
+      - key: MMRAG_LOG_LEVEL
+        value: INFO
+      - key: MMRAG_LOG_FORMAT
+        value: json
+      - key: MMRAG_ANTHROPIC_API_KEY
+        sync: false
+      - key: MMRAG_OPENAI_API_KEY
+        sync: false
